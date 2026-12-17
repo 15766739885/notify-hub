@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotifyHub · 统一消息推送平台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%233562ff' d='M1 13 31 1 20 31 13 19 26 6 10 16Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus@2.9.5/dist/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/element-plus@2.9.5/theme-chalk/dark/css-vars.css">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app"><p style="text-align:center;padding:25vh 16px">正在加载 NotifyHub…</p></div>
+<template id="console">
+<div v-if="!logged" class="login">
+  <form class="box panel" @submit.prevent="login">
+    <brand></brand><h1>登录消息控制台</h1>
+    <label class="field">管理员账号<input class="control" v-model.trim="account" required autocomplete="off"></label>
+    <label class="field">演示密码<input class="control" v-model="password" type="password" autocomplete="off" required></label>
+    <div class="info">演示账号和密码均为 admin，请勿输入真实凭据。</div>
+    <button class="action primary">登录演示环境</button>
+  </form>
+</div>
+<div v-else :class="{compact,expanded}" @keyup.esc="expanded=false">
+  <button v-if="expanded" class="veil" aria-label="关闭导航" @click="expanded=false"></button>
+  <aside>
+    <brand></brand>
+    <nav aria-label="主导航">
+      <template v-for="(item,i) in pages" :key="i">
+        <p v-if="i===0 || i===2">{{i===0?'工作台':'消息管理'}}</p>
+        <button class="nav" :class="{active:page===i}" :aria-current="page===i?'page':null" :title="item.name" @click="go(i)">
+          <ico :name="item.icon"></ico><span>{{item.name}}</span>
+          <span class="count" v-if="i===3 && deadCount">{{deadCount}}</span>
+        </button>
+      </template>
+    </nav>
+    <div class="asideBottom">
+      <svg class="sky" viewBox="0 0 220 210" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="mist" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#86baff" stop-opacity="0"/><stop offset="1" stop-color="#84aaff" stop-opacity=".18"/></linearGradient>
+          <linearGradient id="wing"><stop stop-color="#94c7ff"/><stop offset="1" stop-color="#3864fb"/></linearGradient>
+          <linearGradient id="fold" x1="0" x2="1" y1="1" y2="0"><stop stop-color="#3265f4"/><stop offset="1" stop-color="#7aa8ff"/></linearGradient>
+        </defs>
+        <path fill="url(#mist)" d="M0 0h220v210H0z"/>
+        <g stroke="#96bafa" stroke-width="1.2" opacity=".44" stroke-linejoin="round">
+          <path d="M-5 130h58c2-9-6-14-13-12-4-22-34-22-37-1M220 86h-40q-1-9 10-8a14 14 0 0 1 27-1h3"/>
+          <path d="M34 58h8m-4-4v8m137 62h8m-4-4v8m-91-97h6m-3-3v6m86 4h6m-3-3v6"/>
+        </g>
+        <g stroke="#8ab5ff" stroke-opacity=".32" fill="url(#mist)">
+          <path d="M-1 209v-52h12v-9h24v35h11v-14h16v18h24v-29h13v-7h14v30h9v-38h22v24h18v-17h17v33h7v-48h8v-9h14v28h13v56"/>
+          <path d="M0 210v-26h27v-14h14v28h35v-20h17v14h32v-8h25v-10h13v19h38v-27h20v44"/>
+        </g>
+        <path stroke="#7da4fa" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 5" d="M-10 166C72 169 95 114 63 124C36 134 78 166 111 88"/>
+        <g transform="rotate(-8 118 72)">
+          <path fill="url(#wing)" d="M65 61 159 37 107 78z"/>
+          <path fill="#2c50ce" d="m107 78 52-41-45 50-8 19z"/>
+          <path fill="#85b2ff" d="m106 106 8-19 13 5z"/>
+          <path fill="url(#fold)" d="m114 87 45-50-17 69z"/>
+          <path stroke="#b2d2ff" d="m65 61 94-24-45 50"/>
+        </g>
+      </svg>
+      <div class="row"><span class="demo"><i class="dot"></i>本地演示</span><span class="num">v1.0</span></div>
+    </div>
+  </aside>
+  <div class="wrapper">
+    <header class="row between">
+      <div class="row crumb"><button class="iconBtn" aria-label="切换侧边栏" @click="toggleNav"><ico name="panel"></ico></button>
+        <span class="vline"></span><span class="muted">{{page<2?'工作台':'消息管理'}}</span><ico name="right"></ico><span>{{pages[page].name}}</span>
+      </div>
+      <div class="row">
+        <button class="iconBtn" @click="toggleTheme" :title="dark?'切换亮色':'切换暗色'" :aria-label="dark?'切换亮色':'切换暗色'"><ico :name="dark?'sun':'moon'"></ico></button>
+        <el-popover placement="bottom-end" trigger="click" :width="272">
+          <template #reference><button class="iconBtn" title="消息提醒" aria-label="消息提醒"><ico name="bell"></ico><i v-if="deadCount" class="dot"></i></button></template>
+          <div class="stack"><b>消息提醒</b><span>{{deadCount?'有 '+deadCount+' 条消息已达到重试上限':'暂无待处理死信'}}</span>
+          <button class="link" v-if="deadCount" @click="go(3)">查看死信 <ico name="right"></ico></button></div>
+        </el-popover>
+        <span class="vline"></span>
+        <el-dropdown trigger="click" @command="logout">
+          <button class="row user" aria-label="管理员菜单"><span class="avatar">管</span><span class="hideSm">管理员</span><ico name="down"></ico></button>
+          <template #dropdown><el-dropdown-menu><el-dropdown-item disabled>本地演示账号</el-dropdown-item><el-dropdown-item command="logout">退出登录</el-dropdown-item></el-dropdown-menu></template>
+        </el-dropdown>
+      </div>
+    </header>
+    <main>
+      <div class="titlebar row between">
+        <div class="row">
+          <h1>{{pages[page].name}}</h1>
+          <div v-if="page===0" class="update row">更新于 {{time(now)}}<button class="iconBtn" title="刷新数据" aria-label="刷新数据" @click="refresh"><ico name="refresh"></ico></button></div>
+        </div>
+        <div v-if="page!==1" class="row" style="gap:12px">
+          <label class="period" v-if="page===0"><ico name="calendar"></ico>{{windows[range].label}}<ico class="chev" name="down"></ico>
+            <select v-model.number="range" aria-label="统计时段"><option v-for="(w,i) in windows" :value="i">{{w.label}}</option></select>
+          </label>
+          <button class="action primary" @click="go(1)"><ico name="send"></ico>发送消息</button>
+        </div>
+        <button v-else class="link" @click="go(2)">查看消息记录 <ico name="right"></ico></button>
+      </div>
+
+      <template v-if="page===0">
+        <section class="metrics" aria-label="关键指标">
+          <article v-for="card in cards" :key="card.name" class="kpi" :style="{'--accent':card.color}">
+            <div class="key"><span class="badge"><ico :name="card.icon"></ico></span>{{card.name}}</div>
+            <strong class="num">{{card.value}}</strong>
+            <div class="diff row">{{windows[range].compare}}<b class="num row" :style="{color:card.tone}"><ico v-if="card.arrow" :name="card.arrow"></ico>{{card.change}}</b></div>
+            <svg class="spark" viewBox="0 0 120 60" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient :id="card.icon" x1="0" y1="0" x2="0" y2="1"><stop :stop-color="card.color" stop-opacity=".24"/><stop offset="1" :stop-color="card.color" stop-opacity=".01"/></linearGradient></defs>
+              <path :d="card.path+' L120 60 H0 Z'" :fill="'url(#'+card.icon+')'"></path>
+              <path :d="card.path" :stroke="card.color" stroke-width="2.1" vector-effect="non-scaling-stroke" fill="none"></path>
+            </svg>
+          </article>
+        </section>
+        <section class="charts">
+          <div class="panel">
+            <div class="panelTop row between"><h2>消息发送趋势</h2>
+              <div class="row legend"><button v-for="(name,i) in periods" class="row" :aria-pressed="showLines[i]" @click="toggleLine(i)"><i :style="{color:i?'#16c1a3':'#396bff'}"></i>{{name}}</button></div>
+            </div>
+            <div class="plot" ref="chart" role="img" aria-label="本期与上期的消息量变化折线图"></div>
+          </div>
+          <div class="panel">
+            <div class="panelTop row between"><h2>渠道分布</h2><span class="muted small">按发送量</span></div>
+            <div class="plot ringbox">
+              <div class="ring">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <circle v-for="c in slices" :key="c.id" cx="50" cy="50" r="40" fill="none" stroke-width="13.5" pathLength="100" transform="rotate(-90 50 50)"
+                    :stroke="c.color" :stroke-dasharray="c.dash+' 100'" :stroke-dashoffset="-c.start" @mouseenter="hover=c.id" @mouseleave="hover=''" @click="openChannel(c.id)"></circle>
+                </svg>
+                <div class="ringText"><span class="muted small">{{hover?channels[hover].name:'消息总量'}}</span><strong class="num">{{fmt(hover?stats.byChannel[hover]:stats.total)}}</strong></div>
+              </div>
+              <div class="ringList">
+                <button v-for="c in slices" class="row between" @mouseenter="hover=c.id" @mouseleave="hover=''" @click="openChannel(c.id)">
+                  <span class="row"><i class="dot" :style="{color:c.color}"></i>{{c.name}}</span><b class="num">{{c.pct}}%</b>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </template>
+
+      <section v-if="page!==1" class="panel tablePanel">
+        <div v-if="page===0" class="panelTop row between"><h2>最近消息</h2><button class="link" @click="go(2)">查看全部 <ico name="right"></ico></button></div>
+        <div v-else class="filters">
+          <label class="search"><ico name="search"></ico><input class="control" type="search" placeholder="搜索消息标题、ID 或接收人" aria-label="搜索消息" v-model.trim="filter.text"></label>
+          <select class="control" v-model="filter.system" aria-label="业务系统"><option value="">全部系统</option><option v-for="(name,code) in sources" :value="code">{{name}}</option></select>
+          <select class="control" v-model="filter.channel" aria-label="消息渠道"><option value="">全部渠道</option><option v-for="(c,id) in channels" :value="id">{{c.name}}</option></select>
+          <select v-if="page===2" class="control" v-model="filter.status" aria-label="投递状态"><option value="">全部状态</option><option v-for="(s,i) in statuses" :value="i">{{s.name}}</option></select>
+          <select class="control" v-model.number="filter.period" aria-label="记录时间范围"><option :value="-1">全部时间</option><option v-for="(w,i) in windows" :value="i">{{w.label}}</option></select>
+          <button class="action" @click="reset"><ico name="refresh"></ico>重置</button>
+        </div>
+        <div class="tableWrap">
+          <table>
+            <thead><tr><th>消息标题</th><th class="hideSm">来源系统</th><th>渠道</th><th class="hideMed">接收人</th><th>投递状态</th><th class="hideSm">{{page===3?'失败原因':'创建时间'}}</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr v-for="m in visible" :key="m.id">
+                <td><button class="titleCell" :title="m.title" @click="inspect(m)">{{m.title}}</button></td>
+                <td class="hideSm">{{sources[m.bizSystem]}}</td>
+                <td><span class="channel"><ico :name="channels[m.channel].icon" :style="{color:channels[m.channel].color}"></ico>{{channels[m.channel].name}}</span></td>
+                <td class="num hideMed"><span class="receiver" :title="m.receiver">{{m.receiver}}</span></td>
+                <td><status-pill :code="m.status"></status-pill></td>
+                <td class="num hideSm">{{page===3?reason(m):stamp(m.created)}}</td>
+                <td><div class="row"><button class="link" @click="inspect(m)">详情</button><button v-if="page===3" class="link" @click="replay(m)">重放</button></div></td>
+              </tr>
+              <tr v-if="!visible.length"><td colspan="7" class="empty">{{page===3&&!deadCount?'所有死信已处理':'没有符合条件的消息'}} <button v-if="filtered.length===0 && (page!==3||deadCount)" class="link" @click="reset">清空筛选</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div v-if="page!==0" class="pager row between">
+          <span class="muted small">共 {{fmt(filtered.length)}} 条记录</span>
+          <el-pagination v-model:current-page="pageNo" :page-size="10" :pager-count="5" :total="filtered.length" background layout="prev, pager, next"></el-pagination>
+        </div>
+      </section>
+
+      <section v-else class="sendGrid">
+        <form class="panel box" @submit.prevent="send">
+          <div class="row between"><h2>新建测试消息</h2><button type="button" class="link" @click="example">填入示例</button></div>
+          <div class="choices">
+            <button v-for="(c,id) in channels" type="button" :aria-pressed="form.channel===id" @click="choose(id)"><ico :name="c.icon" :style="{color:c.color}"></ico>{{c.name}}</button>
+          </div>
+          <label class="field">接收人<input class="control" v-model.trim="form.receiver" maxlength="128" :placeholder="channels[form.channel].hint" required :type="form.channel==='EMAIL'?'email':'text'" :pattern="form.channel==='SMS'?'1[0-9]{10}':undefined"></label>
+          <label class="field">消息标题<input class="control" v-model="form.title" maxlength="128" placeholder="输入消息标题" required></label>
+          <label class="field">消息内容<textarea class="control" v-model="form.content" required placeholder="输入需要投递的正文" maxlength="2000"></textarea></label>
+          <div class="row between"><span class="muted small">仅模拟投递，请使用测试信息</span><button class="action primary"><ico name="send"></ico>模拟发送</button></div>
+        </form>
+        <div class="panel box"><h2>消息预览</h2>
+          <div class="preview"><span class="muted small">{{channels[form.channel].name}} · {{form.receiver||'未填写接收人'}}</span>
+            <h3 style="margin-top:18px">{{form.title||'消息标题'}}</h3><p>{{form.content||'消息内容将在这里显示'}}</p>
+          </div>
+          <label class="field">模拟投递结果
+            <select class="control" v-model="form.failure"><option :value="false">投递成功</option><option :value="true">重试 3 次后转为死信</option></select>
+          </label>
+          <div class="info">本地演示会加速模拟重试过程。消息仅保留在当前页面，刷新后恢复初始数据。</div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <el-drawer v-model="drawer" title="消息详情" size="min(480px, 100%)" :lock-scroll="false">
+    <div v-if="selected" class="stack">
+      <div class="row between"><h2 style="min-width:0">{{selected.title}}</h2><div style="flex:none"><status-pill :code="selected.status"></status-pill></div></div>
+      <dl class="details">
+        <dt>消息 ID</dt><dd>{{selected.messageId}}</dd><dt>来源系统</dt><dd>{{sources[selected.bizSystem]}} · {{selected.bizSystem}}</dd>
+        <dt>业务类型</dt><dd>{{selected.bizType}}</dd><dt>投递渠道</dt><dd>{{channels[selected.channel].name}}</dd>
+        <dt>接收人</dt><dd>{{selected.receiver}}</dd><dt>创建时间</dt><dd>{{stamp(selected.created)}}</dd>
+        <dt>重试次数</dt><dd>{{selected.retry}} / 3</dd>
+      </dl>
+      <div class="preview"><b>消息内容</b><p>{{selected.content}}</p></div>
+      <button class="action primary" v-if="selected.status===4" @click="replay(selected)"><ico name="refresh"></ico>重放死信</button>
+      <h2>投递记录</h2>
+      <div>
+        <p class="muted" v-if="!attempts.length">等待首次投递</p>
+        <div class="attempt" v-for="(a,i) in attempts" :key="i" :style="{'--accent':a.ok?'var(--mint)':'var(--red)'}">
+          <div class="row between"><b :style="{color:'var(--accent)'}">{{a.name}} · {{a.ok?'成功':'失败'}}</b><span class="muted">{{a.ms}} ms</span></div>
+          <span class="muted small">{{stamp(a.at)}}</span><p v-if="!a.ok">{{reason(selected)}}</p>
+        </div>
+      </div>
+    </div>
+  </el-drawer>
+</div>
+</template>
+<script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/element-plus@2.9.5/dist/index.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

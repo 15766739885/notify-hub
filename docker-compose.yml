@@ -1,0 +1,42 @@
+services:
+  # Redis 服务
+  redis:
+    image: redis:7-alpine
+    container_name: notify-redis
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:${REDIS_PORT}:6379"
+
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${REDIS_PASSWORD:?请设置 REDIS_PASSWORD}"
+
+    volumes:
+      - redis_data:/data
+
+  # RabbitMQ 服务
+  rabbitmq:
+    image: rabbitmq:management
+    container_name: notify-rabbitmq
+    hostname: notify-rabbitmq
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT}:15672"
+
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USERNAME:?请设置 RABBITMQ_USERNAME}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?请设置 RABBITMQ_PASSWORD}"
+
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+# 数据持久化
+volumes:
+  redis_data:
+  rabbitmq_data:
